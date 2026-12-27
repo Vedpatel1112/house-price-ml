@@ -1,0 +1,822 @@
+{
+  "info": {
+    "name": "House Price Predictor API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "sf_price",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Info",
+      "item": [
+        {
+          "name": "Health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('5 models loaded', () => pm.expect(r.models_loaded).to.eql(5));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Models and metrics",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('best model has the highest CV score', () => {",
+                  "  const top = r.models.reduce((a, b) => a.cv_r2 > b.cv_r2 ? a : b);",
+                  "  pm.expect(r.best_model).to.eql(top.id);",
+                  "});",
+                  "pm.test('every model beats guessing the median', () => r.models.forEach(m => pm.expect(m.test_mae).to.be.below(r.baseline_mae)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/models",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "models"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Map districts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('9000 points of 3 values', () => { pm.expect(r.points).to.have.lengthOf(9000); pm.expect(r.points[0]).to.have.lengthOf(3); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/districts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "districts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Area defaults",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('has 5 typical values and a price', () => { pm.expect(Object.keys(r.typical)).to.have.lengthOf(5); pm.expect(r.actual_median_price).to.be.above(0); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/area?latitude=37.77&longitude=-122.42",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "area"
+              ],
+              "query": [
+                {
+                  "key": "latitude",
+                  "value": "37.77"
+                },
+                {
+                  "key": "longitude",
+                  "value": "-122.42"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Predictions",
+      "item": [
+        {
+          "name": "Predict: linear regression",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('used linear_regression', () => pm.expect(r.model).to.eql('linear_regression'));",
+                  "pm.test('price is inside the data range', () => pm.expect(r.price).to.be.within(14999, 500001));",
+                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8,\n  \"model\": \"linear_regression\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Predict: ridge",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('used ridge', () => pm.expect(r.model).to.eql('ridge'));",
+                  "pm.test('price is inside the data range', () => pm.expect(r.price).to.be.within(14999, 500001));",
+                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8,\n  \"model\": \"ridge\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Predict: decision tree",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('used decision_tree', () => pm.expect(r.model).to.eql('decision_tree'));",
+                  "pm.test('price is inside the data range', () => pm.expect(r.price).to.be.within(14999, 500001));",
+                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8,\n  \"model\": \"decision_tree\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Predict: random forest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('used random_forest', () => pm.expect(r.model).to.eql('random_forest'));",
+                  "pm.test('price is inside the data range', () => pm.expect(r.price).to.be.within(14999, 500001));",
+                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8,\n  \"model\": \"random_forest\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Predict: gradient boosting",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('used gradient_boosting', () => pm.expect(r.model).to.eql('gradient_boosting'));",
+                  "pm.test('price is inside the data range', () => pm.expect(r.price).to.be.within(14999, 500001));",
+                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8,\n  \"model\": \"gradient_boosting\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Default model is the best one",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('gradient boosting by default', () => pm.expect(r.model).to.eql('gradient_boosting'));",
+                  "pm.test('ocean proximity filled in', () => pm.expect(r.ocean_proximity).to.eql('NEAR BAY'));",
+                  "pm.collectionVariables.set('sf_price', r.price);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Lower income gives a lower price",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('cheaper than the same house at higher income', () => pm.expect(r.price).to.be.below(Number(pm.collectionVariables.get('sf_price'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 2.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Compare all models",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('one prediction per model', () => pm.expect(new Set(r.predictions.map(p => p.model)).size).to.eql(5));",
+                  "pm.test('matches /predict', () => pm.expect(r.predictions.find(p => p.model === 'gradient_boosting').price).to.eql(Number(pm.collectionVariables.get('sf_price'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/compare",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "compare"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bad input",
+      "item": [
+        {
+          "name": "Missing income",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "const r = pm.response.json();",
+                  "pm.test('error points at median_income', () => pm.expect(r.detail.some(d => d.loc.includes('median_income'))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Location outside California",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "const r = pm.response.json();",
+                  "pm.test('error points at latitude', () => pm.expect(r.detail.some(d => d.loc.includes('latitude'))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 23.02,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Text instead of a number",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "const r = pm.response.json();",
+                  "pm.test('error points at housing_median_age', () => pm.expect(r.detail.some(d => d.loc.includes('housing_median_age'))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": \"old\",\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unknown model",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "const r = pm.response.json();",
+                  "pm.test('error points at model', () => pm.expect(r.detail.some(d => d.loc.includes('model'))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8,\n  \"model\": \"magic\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Unknown field",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "const r = pm.response.json();",
+                  "pm.test('error points at bathrooms', () => pm.expect(r.detail.some(d => d.loc.includes('bathrooms'))).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 37.77,\n  \"longitude\": -122.42,\n  \"median_income\": 5.0,\n  \"housing_median_age\": 30,\n  \"rooms_per_household\": 5.5,\n  \"bedrooms_per_household\": 1.1,\n  \"people_per_household\": 2.8,\n  \"bathrooms\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Broken JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{ not json",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Wrong method",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 405', () => pm.response.to.have.status(405));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/predict",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "predict"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

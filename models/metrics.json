@@ -1,0 +1,85 @@
+{
+  "best_model": "gradient_boosting",
+  "sklearn_version": "1.10.0",
+  "train_rows": 16512,
+  "test_rows": 4128,
+  "baseline_mae": 87404,
+  "target_min": 14999.0,
+  "target_max": 500001.0,
+  "models": [
+    {
+      "id": "linear_regression",
+      "name": "Linear Regression",
+      "cv_r2": 0.6204,
+      "test_r2": 0.5899,
+      "test_mae": 52205,
+      "test_rmse": 73303
+    },
+    {
+      "id": "ridge",
+      "name": "Ridge Regression",
+      "cv_r2": 0.6205,
+      "test_r2": 0.5899,
+      "test_mae": 52211,
+      "test_rmse": 73309
+    },
+    {
+      "id": "decision_tree",
+      "name": "Decision Tree",
+      "cv_r2": 0.7411,
+      "test_r2": 0.7427,
+      "test_mae": 37839,
+      "test_rmse": 58064
+    },
+    {
+      "id": "random_forest",
+      "name": "Random Forest",
+      "cv_r2": 0.8218,
+      "test_r2": 0.8216,
+      "test_mae": 31084,
+      "test_rmse": 48356
+    },
+    {
+      "id": "gradient_boosting",
+      "name": "Gradient Boosting",
+      "cv_r2": 0.8426,
+      "test_r2": 0.8474,
+      "test_mae": 29148,
+      "test_rmse": 44718
+    }
+  ],
+  "feature_importance": [
+    {
+      "feature": "latitude",
+      "r2_drop": 0.5162
+    },
+    {
+      "feature": "longitude",
+      "r2_drop": 0.5154
+    },
+    {
+      "feature": "median_income",
+      "r2_drop": 0.3166
+    },
+    {
+      "feature": "people_per_household",
+      "r2_drop": 0.139
+    },
+    {
+      "feature": "ocean_proximity",
+      "r2_drop": 0.1142
+    },
+    {
+      "feature": "rooms_per_household",
+      "r2_drop": 0.0922
+    },
+    {
+      "feature": "housing_median_age",
+      "r2_drop": 0.0416
+    },
+    {
+      "feature": "bedrooms_per_household",
+      "r2_drop": 0.0089
+    }
+  ]
+}
