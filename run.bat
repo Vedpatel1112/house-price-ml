@@ -19,7 +19,6 @@ echo.
 
 :r
 if defined PY echo Python found: %PY%
-call :check_python
 call :find_r
 if defined RS goto start
 
@@ -64,14 +63,4 @@ exit /b
 :try_python
 %1 -c "exit(0)" >nul 2>nul
 if not errorlevel 1 set PY=%1
-exit /b
-
-rem Python is not used by this app, so a failed install does not stop it.
-:check_python
-py -3 -c "" >nul 2>nul && exit /b
-python -c "" >nul 2>nul && exit /b
-if exist "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" exit /b
-where winget >nul 2>nul || exit /b
-echo Python is not installed. Installing it now with winget.
-winget install --exact --id Python.Python.3.13 --source winget
 exit /b
