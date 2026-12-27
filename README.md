@@ -21,7 +21,7 @@ Typical error is the median: half the estimates were closer than this. Always gu
 
 ## Run it
 
-- **Windows:** double-click `run.bat`. It installs R too if you don't have it.
+- **Windows:** double-click `run.bat`. It installs R too if you don't have it. It also installs Python if that is missing, though the app itself only needs R.
 
 Or install [R](https://cran.r-project.org) yourself and use one of these:
 

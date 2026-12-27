@@ -3,6 +3,23 @@ setlocal
 cd /d "%~dp0"
 title India House Price Predictor
 
+rem Python: installed if missing. The app itself runs on R, so carry on either way.
+call :find_python
+if defined PY goto r
+echo Python is not installed. Installing it now with winget.
+where winget >nul 2>nul
+if errorlevel 1 goto no_python
+winget install --exact --id Python.Python.3.13 --source winget
+call :find_python
+if defined PY goto r
+:no_python
+echo Python could not be installed automatically. You can get it from https://www.python.org/downloads/
+echo Carrying on, because this app only needs R.
+echo.
+
+:r
+if defined PY echo Python found: %PY%
+call :check_python
 call :find_r
 if defined RS goto start
 
@@ -36,4 +53,25 @@ set "RS="
 where Rscript >nul 2>nul && set "RS=Rscript"
 if defined RS exit /b
 for /d %%D in ("%ProgramFiles%\R\R-*" "%LOCALAPPDATA%\Programs\R\R-*") do if exist "%%~D\bin\Rscript.exe" set "RS=%%~D\bin\Rscript.exe"
+exit /b
+
+rem The Microsoft Store placeholder also answers to "python", so test that it really runs.
+:find_python
+set "PY="
+for %%P in (python.exe py.exe "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" "%ProgramFiles%\Python313\python.exe" "%USERPROFILE%\miniforge3\python.exe") do if not defined PY call :try_python %%P
+exit /b
+
+:try_python
+%1 -c "exit(0)" >nul 2>nul
+if not errorlevel 1 set PY=%1
+exit /b
+
+rem Python is not used by this app, so a failed install does not stop it.
+:check_python
+py -3 -c "" >nul 2>nul && exit /b
+python -c "" >nul 2>nul && exit /b
+if exist "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" exit /b
+where winget >nul 2>nul || exit /b
+echo Python is not installed. Installing it now with winget.
+winget install --exact --id Python.Python.3.13 --source winget
 exit /b
