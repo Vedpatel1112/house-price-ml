@@ -22,7 +22,7 @@ Always guessing the median price is off by $87,404 on average. The default model
 
 Needs Python 3.12 or newer.
 
-**Windows:** double-click `run.bat`. It sets everything up the first time, then opens the app in your browser.
+**Windows:** double-click `run.bat`. The first time, it installs Python if it is missing and sets everything up. Then it opens the app in your browser.
 
 **Any system:**
 
