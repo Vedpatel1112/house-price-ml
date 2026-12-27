@@ -11,6 +11,8 @@ if (length(missing)) {
   lib <- Sys.getenv("R_LIBS_USER")
   dir.create(lib, recursive = TRUE, showWarnings = FALSE)
   .libPaths(c(lib, .libPaths()))
+  # On Windows, use ready-made packages so Rtools is not needed.
+  if (.Platform$OS.type == "windows") options(pkgType = "binary")
   install.packages(missing, lib = lib, repos = "https://cloud.r-project.org")
 }
 

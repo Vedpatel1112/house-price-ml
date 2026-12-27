@@ -22,9 +22,10 @@ Always guessing the median price is off by $91,006 on average. The default model
 
 ## Run it
 
-Install [R](https://cran.r-project.org) first. Then use any one of these:
+- **Windows:** double-click `run.bat`. It installs R too if you don't have it.
 
-- **Windows:** double-click `run.bat`
+Or install [R](https://cran.r-project.org) yourself and use one of these:
+
 - **RStudio:** open `run.R`, choose Session > Set Working Directory > To Source File Location, then click **Source**
 - **Terminal:** `Rscript run.R`
 
