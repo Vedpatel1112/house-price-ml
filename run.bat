@@ -20,7 +20,17 @@ if exist "%USERPROFILE%\miniforge3\Scripts\conda.exe" (
   set PY=".python\python.exe"
   goto venv
 )
-echo Python 3.12 or newer is needed. Install it from python.org, then run this again.
+echo Python 3.12 or newer is not installed. Installing it now with winget.
+where winget >nul 2>nul
+if errorlevel 1 goto manual
+winget install --exact --id Python.Python.3.13 --source winget
+call :try py -3.13
+call :try python
+call :try "%LOCALAPPDATA%\Programs\Python\Python313\python.exe"
+if defined PY goto venv
+
+:manual
+echo Python could not be installed automatically. Install it from https://www.python.org/downloads/ and run this again.
 goto failed
 
 :venv
