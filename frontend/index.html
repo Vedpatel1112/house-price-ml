@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>California house price predictor</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..110,400..750&display=swap" rel="stylesheet">
+<style>
+:root{
+  --sea:#edf3f3; --paper:#fff; --ink:#10343d; --soft:#4a666d; --line:#c9d8d9;
+  --poppy:#d9480f; --bar:#2c737f; --bar-quiet:#9dbdc1;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sea);color:var(--ink);font:400 1rem/1.5 Archivo,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 56px}
+header{max-width:62ch;margin-bottom:20px}
+h1{font-size:clamp(1.7rem,4vw,2.5rem);font-weight:700;font-stretch:85%;line-height:1.1;margin:0 0 8px;letter-spacing:-.01em;text-wrap:balance}
+header p{margin:0;color:var(--soft)}
+h2{font-size:1.25rem;font-weight:650;font-stretch:90%;margin:0 0 4px}
+.note{color:var(--soft);font-size:.9rem;margin:0 0 16px;max-width:65ch}
+.tool{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:32px;align-items:start}
+.map{position:relative;touch-action:manipulation}
+#map{display:block;width:100%;cursor:crosshair}
+.legend{position:absolute;right:4%;top:6%;font-size:.82rem;color:var(--soft)}
+.legend b{display:block;font-weight:600;color:var(--ink);margin-bottom:4px}
+.legend div{display:flex;align-items:center;gap:8px}
+.legend i{width:11px;height:11px;border-radius:50%}
+.panel{background:var(--paper);border-radius:14px;padding:24px}
+.price{font-size:3.3rem;font-weight:720;font-stretch:80%;line-height:1;letter-spacing:-.02em;margin:2px 0 8px}
+.panel>p{margin:0;color:var(--soft);font-size:.92rem;min-height:4.4em}
+.panel>.lead{min-height:0;color:var(--ink);font-weight:600;font-size:1rem}
+form{margin-top:14px;display:grid;gap:13px}
+label{display:block;font-size:.92rem;font-weight:550}
+.row{display:flex;justify-content:space-between;gap:12px}
+output{font-weight:650}
+select,input[type=number]{width:100%;margin-top:4px;min-height:44px;padding:8px 10px;font:inherit;font-weight:450;color:inherit;background:#fff;border:1px solid #7b979c;border-radius:7px}
+input[type=range]{width:100%;height:28px;margin:0;accent-color:var(--bar);display:block}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+:focus-visible{outline:3px solid var(--poppy);outline-offset:2px}
+.error{color:#a32a05!important}
+.below{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:56px;margin-top:48px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.95rem}
+th{text-align:left;font-weight:550;color:var(--soft);font-size:.88rem}
+th,td{padding:9px 14px 9px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+td.num,th.num{text-align:right}
+th:last-child,td:last-child{padding-right:0}
+tr.on td{font-weight:680}
+.track{width:150px}
+.track i,.imp i{display:block;height:12px;background:var(--bar-quiet);border-radius:0 4px 4px 0;transition:width .25s}
+tr.on .track i,.imp i{background:var(--bar)}
+.imp{display:grid;grid-template-columns:auto 1fr auto;gap:10px 14px;align-items:center;font-size:.95rem;margin:0}
+.imp span:nth-child(3n){color:var(--soft)}
+footer{margin-top:44px;color:var(--soft);font-size:.88rem;max-width:75ch}
+@media(max-width:940px){.tool,.below{grid-template-columns:minmax(0,1fr)}.below{gap:40px}.map{max-width:560px}}
+@media(max-width:480px){.wrap{padding:20px 16px 40px}.panel{padding:20px 16px}.price{font-size:2.8rem}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>What would a house cost here in 1990?</h1>
+  <p>Click the map. Five machine learning models, trained on California census data, estimate the median house price for that spot.</p>
+</header>
+
+<main>
+<section class="tool">
+  <div class="map">
+    <canvas id="map" role="img" aria-label="Map of California made of 9,000 districts, coloured by house price. Prices are highest along the coast. Latitude and longitude can also be typed in the form."></canvas>
+    <div class="legend" id="legend"><b>Median price</b></div>
+  </div>
+
+  <div class="panel">
+    <p class="lead">Estimated price</p>
+    <div class="price" id="price" aria-live="polite">…</div>
+    <p id="detail"></p>
+    <form id="form">
+      <label>Model<select id="model"></select></label>
+      <div class="pair">
+        <label>Latitude<input type="number" id="latitude" min="32.5" max="42" step="0.01" value="37.77"></label>
+        <label>Longitude<input type="number" id="longitude" min="-124.5" max="-114" step="0.01" value="-122.42"></label>
+      </div>
+      <div id="sliders"></div>
+    </form>
+  </div>
+</section>
+
+<section class="below">
+  <div>
+    <h2>All five models on this house</h2>
+    <p class="note">Typical error is how far each model was off, on average, on 4,128 districts it never saw in training. R² is the share of price differences it explains.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Model</th><th>Estimate</th><th class="num"><span hidden>Price</span></th><th class="num">Typical error</th><th class="num">R²</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </div>
+  <div>
+    <h2>What matters most</h2>
+    <p class="note" id="impnote"></p>
+    <div class="imp" id="imp"></div>
+  </div>
+</section>
+</main>
+<footer>The data is from the 1990 US census, so these are not today's prices. The census recorded every price above $500,000 as $500,001, so no estimate goes higher than that. Each point is a district average, not a single house.</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const usd = n => '$' + Math.round(n).toLocaleString('en-US');
+const STEPS = [[100000,'#7fb3b8','Under $100k'],[175000,'#4f939c','$100k to $175k'],[250000,'#2c737f','$175k to $250k'],[350000,'#155461','$250k to $350k'],[Infinity,'#073640','Over $350k']];
+const FIELDS = [
+  ['median_income','Household income (1990)',0.5,15,0.1,v => usd(v*10000)],
+  ['housing_median_age','House age',1,52,1,v => v + ' years'],
+  ['rooms_per_household','Rooms',1,15,0.1,v => v],
+  ['bedrooms_per_household','Bedrooms',0.3,6,0.1,v => v],
+  ['people_per_household','People in the home',1,10,0.1,v => v],
+];
+const NAMES = {latitude:'Latitude',longitude:'Longitude',median_income:'Income',people_per_household:'People per home',ocean_proximity:'Ocean proximity',rooms_per_household:'Rooms',housing_median_age:'House age',bedrooms_per_household:'Bedrooms'};
+let meta, points = [], base, areaText = '', seq = 0, timer;
+
+$('sliders').style.cssText = 'display:grid;gap:9px';
+for (const [id,label,min,max,step] of FIELDS)
+  $('sliders').insertAdjacentHTML('beforeend', `<label><span class="row"><span>${label}</span><output id="${id}_out"></output></span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}"></label>`);
+for (const [,c,t] of STEPS) $('legend').insertAdjacentHTML('beforeend', `<div><i style="background:${c}"></i>${t}</div>`);
+
+const labels = () => FIELDS.forEach(([id,,,,,f]) => $(id+'_out').textContent = f(+$(id).value));
+
+async function api(path, body) {
+  let res;
+  try { res = await fetch(path, body && {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}); }
+  catch { throw Error('Can\'t reach the API. Check that the backend is running, then change any value to retry.'); }
+  if (res.status === 422) {
+    const d = (await res.json()).detail[0];
+    throw Error(`${NAMES[d.loc.at(-1)] || d.loc.at(-1)}: ${d.msg.toLowerCase()}.`);
+  }
+  if (!res.ok) throw Error(`The API returned an error (${res.status}).`);
+  return res.json();
+}
+function fail(e) { $('price').textContent = 'No estimate'; $('detail').textContent = e.message; $('detail').className = 'error'; }
+
+/* Map: every dot is a real district, so the data itself draws the state. */
+const B = {w:-124.6,e:-114.0,s:32.4,n:42.1}, K = Math.cos(37.2*Math.PI/180);
+const canvas = $('map'), ctx = canvas.getContext('2d');
+const xy = (lon,lat) => [(lon-B.w)/(B.e-B.w)*canvas.clientWidth, (B.n-lat)/(B.n-B.s)*canvas.clientHeight];
+function drawBase() {
+  const w = canvas.clientWidth, h = w*(B.n-B.s)/((B.e-B.w)*K), d = devicePixelRatio || 1;
+  canvas.style.height = h + 'px';
+  canvas.width = w*d; canvas.height = h*d; ctx.setTransform(d,0,0,d,0,0);
+  const r = Math.max(1.5, w/330);
+  for (const [lon,lat,p] of points) {
+    const [x,y] = xy(lon,lat);
+    ctx.fillStyle = STEPS.find(s => p < s[0])[1];
+    ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+  }
+  base = ctx.getImageData(0,0,canvas.width,canvas.height);
+  drawPin();
+}
+function drawPin() {
+  if (!base) return;
+  ctx.putImageData(base,0,0);
+  const [x,y] = xy(+$('longitude').value, +$('latitude').value);
+  ctx.beginPath(); ctx.arc(x,y,9,0,7); ctx.fillStyle = '#d9480f'; ctx.fill();
+  ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
+}
+
+async function update() {
+  const mine = ++seq;
+  labels(); drawPin();
+  const house = {};
+  for (const id of ['latitude','longitude',...FIELDS.map(f => f[0])]) house[id] = $(id).value === '' ? null : +$(id).value;
+  try {
+    const r = await api('/api/compare', house);
+    if (mine !== seq) return;
+    const pick = r.predictions.find(p => p.model === $('model').value);
+    $('price').textContent = usd(pick.price);
+    $('detail').className = '';
+    $('detail').textContent = `Usually within about ${usd(Math.round(pick.typical_error/1000)*1000)}. ` + (r.nearest_district_km > 25
+      ? `The closest census district is ${Math.round(r.nearest_district_km)} km away, so treat this as a rough guess.` : areaText);
+    $('rows').innerHTML = r.predictions.map(p => {
+      const m = meta.models.find(m => m.id === p.model);
+      return `<tr class="${p.model === pick.model ? 'on' : ''}"><td>${p.model_name}</td><td class="track"><i style="width:${p.price/meta.target_max*100}%"></i></td><td class="num">${usd(p.price)}</td><td class="num">${usd(m.test_mae)}</td><td class="num">${m.test_r2.toFixed(2)}</td></tr>`;
+    }).join('');
+  } catch (e) { if (mine === seq) fail(e); }
+}
+async function moveTo() {
+  const mine = ++seq;
+  drawPin();
+  try {
+    const a = await api(`/api/area?latitude=${$('latitude').value}&longitude=${$('longitude').value}`);
+    if (mine !== seq) return;
+    for (const [id,v] of Object.entries(a.typical)) $(id).value = v;
+    areaText = `Districts around here had a median price of ${usd(a.actual_median_price)}.`;
+    update();
+  } catch (e) { if (mine === seq) fail(e); }
+}
+
+canvas.addEventListener('click', e => {
+  const b = canvas.getBoundingClientRect(), clamp = (v,a,z) => Math.min(z, Math.max(a, v));
+  $('longitude').value = clamp(B.w+(e.clientX-b.left)/b.width*(B.e-B.w), -124.5, -114).toFixed(2);
+  $('latitude').value = clamp(B.n-(e.clientY-b.top)/b.height*(B.n-B.s), 32.5, 42).toFixed(2);
+  moveTo();
+});
+const soon = fn => () => { clearTimeout(timer); timer = setTimeout(fn, 120); };
+FIELDS.forEach(([id]) => $(id).addEventListener('input', () => { labels(); soon(update)(); }));
+$('latitude').addEventListener('change', moveTo);
+$('longitude').addEventListener('change', moveTo);
+$('model').addEventListener('change', update);
+$('form').addEventListener('submit', e => e.preventDefault());
+let lastW = 0;
+new ResizeObserver(() => { if (canvas.clientWidth !== lastW) { lastW = canvas.clientWidth; drawBase(); } }).observe(canvas);
+
+(async () => {
+  try {
+    meta = await api('/api/models');
+    $('model').innerHTML = meta.models.map(m => `<option value="${m.id}">${m.name}${m.id === meta.best_model ? ' (most accurate)' : ''}</option>`).join('');
+    $('model').value = meta.best_model;
+    const top = meta.feature_importance[0].r2_drop;
+    $('impnote').textContent = `How much the R² of ${meta.models.find(m => m.id === meta.best_model).name} falls when one input is shuffled.`;
+    $('imp').innerHTML = meta.feature_importance.map(f => `<span>${NAMES[f.feature]}</span><i style="width:${f.r2_drop/top*100}%"></i><span>${f.r2_drop.toFixed(2)}</span>`).join('');
+    api('/api/districts').then(d => { points = d.points; drawBase(); });
+    moveTo();
+  } catch (e) { fail(e); }
+})();
+</script>
+</body>
+</html>
