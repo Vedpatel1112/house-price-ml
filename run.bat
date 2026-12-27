@@ -25,6 +25,8 @@ goto failed
 
 :venv
 echo Using %PY%
+rem Conda-based Pythons need these folders for secure downloads.
+set "PATH=%~dp0.python\Library\bin;%PATH%;%USERPROFILE%\miniforge3\Library\bin"
 %PY% -m venv .venv || goto failed
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto failed
 echo ok> ".venv\ready.txt"
