@@ -4,7 +4,7 @@
 if (!file.exists("backend/plumber.R"))
   stop("Run this from the project folder (RStudio: Session > Set Working Directory > To Source File Location).")
 
-needed <- c("plumber", "jsonlite", "rpart", "ranger", "gbm", "glmnet")
+needed <- c("plumber", "jsonlite")
 missing <- needed[!sapply(needed, requireNamespace, quietly = TRUE)]
 if (length(missing)) {
   message("Installing: ", paste(missing, collapse = ", "))

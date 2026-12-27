@@ -11,7 +11,7 @@
 <style>
 :root{
   --sea:#edf3f3; --paper:#fff; --ink:#10343d; --soft:#4a666d; --line:#c9d8d9;
-  --poppy:#d9480f; --land:#fbfdfd; --bar:#2c737f; --bar-quiet:#9dbdc1;
+  --poppy:#d9480f; --land:#fbfdfd; --bar:#2c737f;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--sea);color:var(--ink);font:400 1rem/1.5 Archivo,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -48,10 +48,8 @@ th{text-align:left;font-weight:550;color:var(--soft);font-size:.88rem}
 th,td{padding:9px 14px 9px 0;border-bottom:1px solid var(--line);white-space:nowrap}
 td.num,th.num{text-align:right}
 th:last-child,td:last-child{padding-right:0}
-tr.on td{font-weight:680}
-.track{width:150px}
-.track i,.imp i{display:block;height:12px;background:var(--bar-quiet);border-radius:0 4px 4px 0;transition:width .25s}
-tr.on .track i,.imp i{background:var(--bar)}
+.wrap-ok{white-space:normal}
+.imp i{display:block;height:12px;background:var(--bar);border-radius:0 4px 4px 0;transition:width .25s}
 .imp{display:grid;grid-template-columns:auto 1fr auto;gap:10px 14px;align-items:center;font-size:.95rem;margin:0}
 .imp span:nth-child(3n){color:var(--soft)}
 footer{margin-top:44px;color:var(--soft);font-size:.88rem;max-width:75ch}
@@ -71,7 +69,7 @@ button:hover{background:#dfeaea}
 <div class="wrap">
 <header>
   <h1>What would this home cost in India?</h1>
-  <p>Pick a city, then click a locality. Five machine learning models, trained on 23,000 Indian listings, estimate the price.</p>
+  <p>Pick a city and describe the home. A linear regression model, trained on 18,000 Indian listings, estimates the price.</p>
 </header>
 
 <main>
@@ -102,22 +100,16 @@ button:hover{background:#dfeaea}
         <label>Status<select id="status"><option>Ready to move</option><option>Under construction</option></select></label>
         <label>Sale<select id="sale"><option>Resale</option><option>New</option></select></label>
       </div>
-      <div class="pair">
-        <label>Listed by<select id="listed_by"><option>Owner</option><option>Dealer</option><option>Builder</option></select></label>
-        <label>Model<select id="model"></select></label>
-      </div>
+      <label>Listed by<select id="listed_by"><option>Owner</option><option>Dealer</option><option>Builder</option></select></label>
     </form>
   </div>
 </section>
 
 <section class="below">
   <div>
-    <h2>All five models on this home</h2>
+    <h2>How good is the model?</h2>
     <p class="note" id="tablenote"></p>
-    <div class="scroll"><table>
-      <thead><tr><th>Model</th><th>Estimate</th><th class="num"><span hidden>Price</span></th><th class="num">Typical error</th><th class="num">R²</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table></div>
+    <table><tbody id="rows"></tbody></table>
   </div>
   <div>
     <h2>What matters most</h2>
@@ -126,7 +118,7 @@ button:hover{background:#dfeaea}
   </div>
 </section>
 </main>
-<footer>These are asking prices from a dataset published in 2020, so today's prices are likely to be different. It has no listings under Delhi, Hyderabad or Ahmedabad. Use the estimate to learn how the models work, not to buy or sell a home.</footer>
+<footer>These are asking prices from a dataset published in 2020, so today's prices are likely to be different. It has no listings under Delhi, Hyderabad or Ahmedabad. Use the estimate to learn how the model works, not to buy or sell a home.</footer>
 </div>
 
 <script>
@@ -191,7 +183,7 @@ function draw() {
   }
   $('place').textContent = view.city ? `Around ${view.city.name}` : 'India';
   $('back').hidden = !view.city;
-  $('hint').textContent = view.city ? 'Click a locality to move the pin.' : 'Click near a city to zoom in.';
+  $('hint').textContent = view.city ? 'Click to move the pin. This model mostly uses the city, so the exact spot changes the price only a little.' : 'Click near a city to zoom in.';
   base = ctx.getImageData(0,0,canvas.width,canvas.height);
   drawPin();
 }
@@ -213,17 +205,12 @@ async function update() {
   for (const id of ['latitude','longitude']) home[id] = $(id).value === '' ? null : +$(id).value;
   for (const id of TEXT) home[id] = $(id).value;
   try {
-    const r = await api('/api/compare', home);
+    const r = await api('/api/predict', home);
     if (mine !== seq) return;
-    const pick = r.predictions.find(p => p.model === $('model').value), top = Math.max(...r.predictions.map(p => p.price));
-    $('price').textContent = inr(pick.price);
+    $('price').textContent = inr(r.price);
     $('detail').className = '';
-    $('detail').textContent = `That is ₹${num(pick.price/home.square_feet)} per sq ft. Half the time this model is within ${Math.round(pick.typical_error_pct)}% of the listed price. ` + (r.nearest_listing_km > 15
+    $('detail').textContent = `That is ₹${num(r.price/home.square_feet)} per sq ft. Half the time the model is within ${Math.round(r.typical_error_pct)}% of the listed price. ` + (r.nearest_listing_km > 15
       ? `The closest listing is ${num(r.nearest_listing_km)} km away, so treat this as a rough guess.` : areaText);
-    $('rows').innerHTML = r.predictions.map(p => {
-      const m = meta.models.find(m => m.id === p.model);
-      return `<tr class="${p.model === pick.model ? 'on' : ''}"><td>${p.model_name}</td><td class="track"><i style="width:${p.price/top*100}%"></i></td><td class="num">${inr(p.price)}</td><td class="num">${m.test_error_pct.toFixed(1)}%</td><td class="num">${m.test_r2.toFixed(2)}</td></tr>`;
-    }).join('');
   } catch (e) { if (mine === seq) fail(e); }
 }
 async function moveTo() {
@@ -253,7 +240,7 @@ canvas.addEventListener('click', e => {
 $('back').addEventListener('click', () => { view = INDIA; draw(); });
 $('city').addEventListener('change', () => goToCity(map.cities.find(c => c.name === $('city').value)));
 $('square_feet').addEventListener('input', () => { labels(); clearTimeout(timer); timer = setTimeout(update, 120); });
-for (const id of ['bhk','model',...TEXT]) $(id).addEventListener('change', update);
+for (const id of ['bhk',...TEXT]) $(id).addEventListener('change', update);
 for (const id of ['latitude','longitude']) $(id).addEventListener('change', () => {
   if ($('latitude').checkValidity() && $('longitude').checkValidity() && view.city) view = cityView({name:nearest(+$('longitude').value,+$('latitude').value).name, latitude:+$('latitude').value, longitude:+$('longitude').value});
   draw(); moveTo();
@@ -264,13 +251,17 @@ new ResizeObserver(() => { if (canvas.clientWidth !== lastW) { lastW = canvas.cl
 
 (async () => {
   try {
-    [meta, map] = await Promise.all([api('/api/models'), api('/api/map')]);
-    $('model').innerHTML = meta.models.map(m => `<option value="${m.id}">${m.name}${m.id === meta.best_model ? ' (best)' : ''}</option>`).join('');
-    $('model').value = meta.best_model;
+    [meta, map] = await Promise.all([api('/api/model'), api('/api/map')]);
     $('city').innerHTML = map.cities.map(c => c.name).sort().map(n => `<option>${n}</option>`).join('');
-    $('tablenote').textContent = `Typical error is the middle one: half the estimates were closer than this, on ${num(meta.test_rows)} listings the models never saw. R² is the share of price differences explained, on a log scale.`;
+    $('tablenote').textContent = `Checked on ${num(meta.test_rows)} listings the model never saw during training.`;
+    $('rows').innerHTML = [
+      ['Typical error (half the estimates are closer)', meta.test_error_pct.toFixed(1) + '%'],
+      ['Typical error if you always guess the middle price', meta.baseline_error_pct.toFixed(1) + '%'],
+      ['Estimates within 25% of the listed price', meta.within_25_pct + ' in 100'],
+      ['R², the share of price differences explained', meta.test_r2.toFixed(2)],
+    ].map(([k,v]) => `<tr><td class="wrap-ok">${k}</td><td class="num"><b>${v}</b></td></tr>`).join('');
     const top = meta.feature_importance[0].r2_drop;
-    $('impnote').textContent = `How much the R² of ${meta.models.find(m => m.id === meta.best_model).name} falls when one input is shuffled.`;
+    $('impnote').textContent = `How much R² falls when one input is shuffled.`;
     $('imp').innerHTML = meta.feature_importance.map(f => `<span>${NAMES[f.feature]}</span><i style="width:${Math.max(0,f.r2_drop)/top*100}%"></i><span>${f.r2_drop.toFixed(f.r2_drop < .01 ? 3 : 2)}</span>`).join('');
     const c = map.cities.find(c => c.name === 'Mumbai');
     $('latitude').value = c.latitude; $('longitude').value = c.longitude;

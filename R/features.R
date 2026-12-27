@@ -20,6 +20,3 @@ add_features <- function(df) {
 
 km_between <- function(lat, lon, lats, lons)
   sqrt(((lats - lat) * 111)^2 + ((lons - lon) * 111 * cos(lat * pi / 180))^2)
-
-# glmnet needs a numeric matrix, so text categories become 0/1 columns.
-to_matrix <- function(df) model.matrix(reformulate(FEATURES), df)[, -1]

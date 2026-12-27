@@ -1,6 +1,6 @@
 # India House Price Predictor (R)
 
-Estimates the price of a home in 63 Indian cities. Five regression models in R, a [plumber](https://www.rplumber.io) API, a clickable map of India, and a Postman test collection.
+Estimates the price of a home in 63 Indian cities. A linear regression model in R (`lm`), a [plumber](https://www.rplumber.io) API, a clickable map of India, and a Postman test collection.
 
 Other branches: `main` is the California version in Python, `r-version` is the California version in R.
 
@@ -8,17 +8,16 @@ Other branches: `main` is the California version in Python, `r-version` is the C
 
 ## Results
 
-Trained on 18,402 listings, tested on 4,601 the models never saw.
+Trained on 18,402 listings, tested on 4,601 the model never saw.
 
-| Model | R function | CV R² | Test R² | Typical error | Within 25% of the price |
-|---|---|---|---|---|---|
-| Linear Regression | `lm` | 0.793 | 0.788 | 21.9% | 55% |
-| Ridge Regression | `glmnet` | 0.788 | 0.783 | 22.3% | 55% |
-| Decision Tree | `rpart` | 0.832 | 0.830 | 18.6% | 63% |
-| Random Forest | `ranger` | 0.872 | 0.876 | 14.3% | 71% |
-| **Gradient Boosting** | `gbm` | **0.884** | **0.887** | 14.6% | 72% |
+| Measure | Linear regression |
+|---|---|
+| Test R² (log prices) | 0.788 |
+| Cross-validation R² | 0.793 |
+| Typical error | 21.9% |
+| Estimates within 25% of the price | 55 in 100 |
 
-Typical error is the median: half the estimates were closer than this. Always guessing the median price has a typical error of 48.8%. R² is measured on log prices, which is what the models learn. The default model is the one with the best cross-validation score.
+Typical error is the median: half the estimates were closer than this. Always guessing the median price has a typical error of 48.8%.
 
 ## Run it
 
@@ -38,9 +37,8 @@ To clean the data and train again: `Rscript R/prepare.R`, then `Rscript R/train.
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/api/health` | Check that the API is up |
-| GET | `/api/models` | Models, scores and feature importance |
-| POST | `/api/predict` | Price from one model |
-| POST | `/api/compare` | Price from all five models |
+| GET | `/api/model` | Model scores and feature importance |
+| POST | `/api/predict` | Estimate a price |
 | GET | `/api/area` | Price per sq ft near a location |
 | GET | `/api/map` | India outline, cities and listing locations |
 
@@ -53,7 +51,7 @@ The first four fields are required.
 
 ## Test with Postman
 
-Start the app, import `postman/house-price-api.postman_collection.json` into Postman, and choose **Run**. There are 23 requests with 60 checks. If the app is not on port 8000, change `base_url` in the collection's variables.
+Start the app, import `postman/house-price-api.postman_collection.json` into Postman, and choose **Run**. There are 17 requests with 39 checks. If the app is not on port 8000, change `base_url` in the collection's variables.
 
 ## Data cleaning
 
@@ -68,12 +66,13 @@ Start the app, import `postman/house-price-api.postman_collection.json` into Pos
 | 828 | more than 60 km from every main city |
 | 741 | repeats that appear after rounding the area |
 
-The source file has its latitude and longitude headings swapped, which is corrected. Its area column looks like it was worked out from the price (price ÷ area is always a whole number), so areas are rounded to 10 sq ft. Real-world errors may still be larger than the table above.
+The source file has its latitude and longitude headings swapped, which is corrected. Its area column looks like it was worked out from the price (price ÷ area is always a whole number), so areas are rounded to 10 sq ft. Real-world errors may still be larger than shown above.
 
 ## Limits
 
 - These are asking prices from a dataset published in 2020, not today's sale prices.
 - There are no listings under Delhi, Hyderabad or Ahmedabad.
+- The model mostly works at city level. Moving the pin inside a city changes the price only a little.
 - Floor, age, furnishing and parking are not in the data.
 
 ## Sources

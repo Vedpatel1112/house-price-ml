@@ -3,14 +3,11 @@
 # plumber runs this file from inside backend/, so paths start one level up.
 ROOT <- if (dir.exists("models")) "." else ".."
 source(file.path(ROOT, "R/features.R"))
-source(file.path(ROOT, "R/models.R"))
+source(file.path(ROOT, "R/model.R"))
 
 META_JSON <- paste(readLines(file.path(ROOT, "models/metrics.json")), collapse = "\n")
 META <- jsonlite::fromJSON(META_JSON, simplifyVector = FALSE)
-INFO <- setNames(META$models, sapply(META$models, `[[`, "id"))
-FITTED <- lapply(setNames(names(INFO), names(INFO)),
-                 function(id) readRDS(file.path(ROOT, "models", paste0(id, ".rds"))))
-
+MODEL <- readRDS(file.path(ROOT, "models/linear_regression.rds"))
 HOME_PAGE <- paste(readLines(file.path(ROOT, "frontend/index.html"), encoding = "UTF-8", warn = FALSE), collapse = "\n")
 
 HOUSES <- read.csv(file.path(ROOT, "data/houses.csv"))
@@ -52,23 +49,22 @@ invalid <- function(res, problems) {
   list(detail = unname(problems))
 }
 
-# Returns list(house, model, context) or list(problems).
-read_house <- function(req, allow_model) {
+# Returns list(house, context) or list(problems).
+read_house <- function(req) {
   body <- tryCatch(jsonlite::fromJSON(req$body, simplifyVector = FALSE),
                    error = function(e) NULL)
   if (!is.list(body) || is.null(names(body)))
     return(list(problems = list(problem("json", "Body should be a JSON object"))))
 
   problems <- Filter(Negate(is.null), lapply(names(LIMITS), function(f) check_number(f, body[[f]])))
-  known <- c(names(LIMITS), names(CHOICES), if (allow_model) "model")
+  known <- c(names(LIMITS), names(CHOICES))
   for (f in setdiff(names(body), known))
     problems <- c(problems, list(problem(f, "Unknown field")))
 
-  options <- c(CHOICES, if (allow_model) list(model = names(INFO)))
-  for (f in names(options)) {
+  for (f in names(CHOICES)) {
     v <- body[[f]]
-    if (!is.null(v) && !(is.character(v) && length(v) == 1 && v %in% options[[f]]))
-      problems <- c(problems, list(problem(f, paste("Input should be one of:", paste(options[[f]], collapse = ", ")))))
+    if (!is.null(v) && !(is.character(v) && length(v) == 1 && v %in% CHOICES[[f]]))
+      problems <- c(problems, list(problem(f, paste("Input should be one of:", paste(CHOICES[[f]], collapse = ", ")))))
   }
   if (length(problems)) return(list(problems = problems))
 
@@ -79,7 +75,6 @@ read_house <- function(req, allow_model) {
   house$city <- city
   km <- min(km_between(body$latitude, body$longitude, HOUSES$latitude, HOUSES$longitude))
   list(house = add_features(house),
-       model = if (is.null(body$model)) META$best_model else body$model,
        context = list(nearest_city = city, nearest_listing_km = round(km, 1)))
 }
 
@@ -88,14 +83,14 @@ read_house <- function(req, allow_model) {
 nearest_city <- function(lat, lon)
   CITIES$name[which.min(km_between(lat, lon, CITIES$latitude, CITIES$longitude))]
 
-predict_one <- function(id, house) {
-  raw <- exp(MODELS[[id]]$predict(FITTED[[id]], house))
+estimate <- function(house) {
+  raw <- predict_lakh(MODEL, house)
   # Keep every answer inside the prices seen in the data.
   lakh <- min(max(raw, META$price_min_lakh), META$price_max_lakh)
-  list(model = id, model_name = INFO[[id]]$name,
+  list(model = META$model,
        price = round(lakh * 100) * 1000,  # rupees, to the nearest thousand
        price_lakh = round(lakh, 2),
-       typical_error_pct = INFO[[id]]$test_error_pct,
+       typical_error_pct = META$test_error_pct,
        limited_to_data_range = lakh != raw)
 }
 
@@ -107,34 +102,24 @@ predict_one <- function(id, house) {
 #* Check that the API is up
 #* @get /api/health
 #* @serializer unboxedJSON
-function() list(status = "ok", models_loaded = length(FITTED))
+function() list(status = "ok", model = META$model)
 
-#* Models, scores and feature importance
-#* @get /api/models
+#* Model scores and feature importance
+#* @get /api/model
 function(res) {
   res$setHeader("Content-Type", "application/json")
   res$body <- META_JSON
   res
 }
 
-#* Price from one model
+#* Estimate a price
 #* @post /api/predict
 #* @parser plain_body
 #* @serializer unboxedJSON
 function(req, res) {
-  input <- read_house(req, allow_model = TRUE)
+  input <- read_house(req)
   if (!is.null(input$problems)) return(invalid(res, input$problems))
-  c(predict_one(input$model, input$house), input$context)
-}
-
-#* Price from all five models
-#* @post /api/compare
-#* @parser plain_body
-#* @serializer unboxedJSON
-function(req, res) {
-  input <- read_house(req, allow_model = FALSE)
-  if (!is.null(input$problems)) return(invalid(res, input$problems))
-  c(list(predictions = lapply(names(INFO), predict_one, house = input$house)), input$context)
+  c(estimate(input$house), input$context)
 }
 
 #* What the 25 nearest listings look like

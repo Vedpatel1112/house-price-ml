@@ -27,7 +27,7 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
-                  "pm.test('5 models loaded', () => pm.expect(r.models_loaded).to.eql(5));"
+                  "pm.test('linear regression is loaded', () => pm.expect(r.model).to.eql('Linear Regression'));"
                 ]
               }
             }
@@ -48,7 +48,7 @@
           }
         },
         {
-          "name": "Models and metrics",
+          "name": "Model scores",
           "event": [
             {
               "listen": "test",
@@ -57,11 +57,8 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
-                  "pm.test('best model has the highest CV score', () => {",
-                  "  const top = r.models.reduce((a, b) => a.cv_r2 > b.cv_r2 ? a : b);",
-                  "  pm.expect(r.best_model).to.eql(top.id);",
-                  "});",
-                  "pm.test('every model beats guessing the median', () => r.models.forEach(m => pm.expect(m.test_error_pct).to.be.below(r.baseline_error_pct)));"
+                  "pm.test('beats guessing the median', () => pm.expect(r.test_error_pct).to.be.below(r.baseline_error_pct));",
+                  "pm.test('has 7 importance values', () => pm.expect(r.feature_importance).to.have.lengthOf(7));"
                 ]
               }
             }
@@ -70,13 +67,13 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/models",
+              "raw": "{{base_url}}/api/model",
               "host": [
                 "{{base_url}}"
               ],
               "path": [
                 "api",
-                "models"
+                "model"
               ]
             }
           }
@@ -159,7 +156,7 @@
       "name": "Predictions",
       "item": [
         {
-          "name": "Predict: linear regression",
+          "name": "Predict: 2 BHK in Mumbai",
           "event": [
             {
               "listen": "test",
@@ -168,238 +165,10 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "const r = pm.response.json();",
-                  "pm.test('used linear_regression', () => pm.expect(r.model).to.eql('linear_regression'));",
+                  "pm.test('uses linear regression', () => pm.expect(r.model).to.eql('Linear Regression'));",
                   "pm.test('price is inside the data range', () => pm.expect(r.price_lakh).to.be.within(5, 4500));",
-                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/predict",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "predict"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"latitude\": 19.1197,\n  \"longitude\": 72.8464,\n  \"square_feet\": 1000,\n  \"bhk\": 2,\n  \"listed_by\": \"Owner\",\n  \"status\": \"Ready to move\",\n  \"sale\": \"Resale\",\n  \"rera\": \"No\",\n  \"model\": \"linear_regression\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Predict: ridge",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test('used ridge', () => pm.expect(r.model).to.eql('ridge'));",
-                  "pm.test('price is inside the data range', () => pm.expect(r.price_lakh).to.be.within(5, 4500));",
-                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/predict",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "predict"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"latitude\": 19.1197,\n  \"longitude\": 72.8464,\n  \"square_feet\": 1000,\n  \"bhk\": 2,\n  \"listed_by\": \"Owner\",\n  \"status\": \"Ready to move\",\n  \"sale\": \"Resale\",\n  \"rera\": \"No\",\n  \"model\": \"ridge\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Predict: decision tree",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test('used decision_tree', () => pm.expect(r.model).to.eql('decision_tree'));",
-                  "pm.test('price is inside the data range', () => pm.expect(r.price_lakh).to.be.within(5, 4500));",
-                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/predict",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "predict"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"latitude\": 19.1197,\n  \"longitude\": 72.8464,\n  \"square_feet\": 1000,\n  \"bhk\": 2,\n  \"listed_by\": \"Owner\",\n  \"status\": \"Ready to move\",\n  \"sale\": \"Resale\",\n  \"rera\": \"No\",\n  \"model\": \"decision_tree\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Predict: random forest",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test('used random_forest', () => pm.expect(r.model).to.eql('random_forest'));",
-                  "pm.test('price is inside the data range', () => pm.expect(r.price_lakh).to.be.within(5, 4500));",
-                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/predict",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "predict"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"latitude\": 19.1197,\n  \"longitude\": 72.8464,\n  \"square_feet\": 1000,\n  \"bhk\": 2,\n  \"listed_by\": \"Owner\",\n  \"status\": \"Ready to move\",\n  \"sale\": \"Resale\",\n  \"rera\": \"No\",\n  \"model\": \"random_forest\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Predict: gradient boosting",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test('used gradient_boosting', () => pm.expect(r.model).to.eql('gradient_boosting'));",
-                  "pm.test('price is inside the data range', () => pm.expect(r.price_lakh).to.be.within(5, 4500));",
-                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/predict",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "predict"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"latitude\": 19.1197,\n  \"longitude\": 72.8464,\n  \"square_feet\": 1000,\n  \"bhk\": 2,\n  \"listed_by\": \"Owner\",\n  \"status\": \"Ready to move\",\n  \"sale\": \"Resale\",\n  \"rera\": \"No\",\n  \"model\": \"gradient_boosting\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Default model is the best one",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test('gradient boosting by default', () => pm.expect(r.model).to.eql('gradient_boosting'));",
                   "pm.test('rupees and lakh agree', () => pm.expect(r.price / 100000).to.be.closeTo(r.price_lakh, 0.011));",
+                  "pm.test('answers in under 1 second', () => pm.expect(pm.response.responseTime).to.be.below(1000));",
                   "pm.collectionVariables.set('mumbai_price', r.price);"
                 ]
               }
@@ -559,51 +328,6 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"latitude\": 19.1197,\n  \"longitude\": 72.8464,\n  \"square_feet\": 1000,\n  \"bhk\": 2\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          }
-        },
-        {
-          "name": "Compare all models",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "const r = pm.response.json();",
-                  "pm.test('one prediction per model', () => pm.expect(new Set(r.predictions.map(p => p.model)).size).to.eql(5));",
-                  "pm.test('matches /predict', () => pm.expect(r.predictions.find(p => p.model === 'gradient_boosting').price).to.eql(Number(pm.collectionVariables.get('mumbai_price'))));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/api/compare",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "compare"
-              ]
-            },
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"latitude\": 19.1197,\n  \"longitude\": 72.8464,\n  \"square_feet\": 1000,\n  \"bhk\": 2,\n  \"listed_by\": \"Owner\",\n  \"status\": \"Ready to move\",\n  \"sale\": \"Resale\",\n  \"rera\": \"No\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -838,7 +562,7 @@
           }
         },
         {
-          "name": "Unknown model",
+          "name": "Choosing a model is not allowed",
           "event": [
             {
               "listen": "test",

@@ -1,57 +1,35 @@
-# Train five regression models on Indian house listings and compare them.
+# Train and test the linear regression model on Indian house listings.
 # Run from the project folder:  Rscript R/train.R
 
 source("R/features.R")
-source("R/models.R")
+source("R/model.R")
 
 r2 <- function(y, p) 1 - sum((y - p)^2) / sum((y - mean(y))^2)
 
+# 1. Load the clean data and keep 20% aside for testing.
 set.seed(42)
 houses <- add_features(read.csv("data/houses.csv"))
 houses$log_price <- log(houses$price_lakh)
 test_rows <- sample(nrow(houses), round(0.2 * nrow(houses)))
 train <- houses[-test_rows, ]
 test <- houses[test_rows, ]
+
+# 2. Five-fold cross-validation on the training part.
 fold <- sample(rep(1:5, length.out = nrow(train)))
+cv <- sapply(1:5, function(k) {
+  held_out <- train[fold == k, ]
+  r2(held_out$log_price, log(predict_lakh(fit_model(train[fold != k, ]), held_out)))
+})
 
-dir.create("models", showWarnings = FALSE)
-results <- list()
-fitted <- list()
+# 3. Train on the whole training part, then score on the unseen 20%.
+model <- slim(fit_model(train))
+y <- test$price_lakh
+p <- predict_lakh(model, test)
+score <- function(d) r2(d$log_price, log(predict_lakh(model, d)))
 
-for (id in names(MODELS)) {
-  spec <- MODELS[[id]]
-  cv <- sapply(1:5, function(k) {
-    model <- spec$fit(train[fold != k, ])
-    held_out <- train[fold == k, ]
-    r2(held_out$log_price, spec$predict(model, held_out))
-  })
-  model <- spec$fit(train)
-  p_log <- spec$predict(model, test)
-  y <- test$price_lakh
-  p <- exp(p_log)
-  results[[id]] <- list(
-    id = id, name = spec$name,
-    cv_r2 = round(mean(cv), 4),
-    test_r2 = round(r2(test$log_price, p_log), 4),
-    test_mae_lakh = round(mean(abs(y - p)), 1),
-    test_error_pct = round(median(abs(y - p) / y) * 100, 1),
-    within_25_pct = round(mean(abs(y - p) / y <= 0.25) * 100)
-  )
-  fitted[[id]] <- model
-  saveRDS(model, file.path("models", paste0(id, ".rds")))
-  with(results[[id]], cat(sprintf(
-    "%-18s cv R2 %.3f | test R2 %.3f | MAE %.1f lakh | typical error %.1f%% | within 25%%: %d%%\n",
-    name, cv_r2, test_r2, test_mae_lakh, test_error_pct, within_25_pct)))
-}
-
-# The winner is picked on cross-validation, never on the test set.
-best <- names(which.max(sapply(results, `[[`, "cv_r2")))
-
-# Importance: how much R2 falls when one input of the test set is shuffled.
-# Columns that carry the same information are shuffled together.
+# 4. What matters most: how much R2 falls when one input is shuffled.
 groups <- list(location = c("latitude", "longitude", "city"), area = c("square_feet", "log_area"),
                bhk = "bhk", listed_by = "listed_by", status = "status", sale = "sale", rera = "rera")
-score <- function(d) r2(d$log_price, MODELS[[best]]$predict(fitted[[best]], d))
 drop <- sapply(groups, function(cols) mean(replicate(5, {
   shuffled <- test
   shuffled[cols] <- shuffled[sample(nrow(test)), cols]
@@ -59,18 +37,23 @@ drop <- sapply(groups, function(cols) mean(replicate(5, {
 })))
 drop <- sort(drop, decreasing = TRUE)
 
-baseline <- median(train$price_lakh)
-meta <- list(
-  best_model = best,
-  r_version = as.character(getRversion()),
+# 5. Save the model and its scores.
+guess <- median(train$price_lakh)
+metrics <- list(
+  model = "Linear Regression",
   train_rows = nrow(train),
   test_rows = nrow(test),
-  baseline_mae_lakh = round(mean(abs(test$price_lakh - baseline)), 1),
-  baseline_error_pct = round(median(abs(test$price_lakh - baseline) / test$price_lakh) * 100, 1),
+  cv_r2 = round(mean(cv), 4),
+  test_r2 = round(score(test), 4),
+  test_mae_lakh = round(mean(abs(y - p)), 1),
+  test_error_pct = round(median(abs(y - p) / y) * 100, 1),
+  within_25_pct = round(mean(abs(y - p) / y <= 0.25) * 100),
+  baseline_error_pct = round(median(abs(y - guess) / y) * 100, 1),
   price_min_lakh = min(houses$price_lakh),
   price_max_lakh = max(houses$price_lakh),
-  models = unname(results),
   feature_importance = data.frame(feature = names(drop), r2_drop = round(unname(drop), 4))
 )
-jsonlite::write_json(meta, "models/metrics.json", auto_unbox = TRUE, pretty = TRUE, digits = NA)
-cat("\nBest by cross-validation:", best, "\n")
+dir.create("models", showWarnings = FALSE)
+saveRDS(model, "models/linear_regression.rds")
+jsonlite::write_json(metrics, "models/metrics.json", auto_unbox = TRUE, pretty = TRUE, digits = NA)
+str(metrics[1:9])
