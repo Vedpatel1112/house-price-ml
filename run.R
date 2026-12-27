@@ -16,9 +16,17 @@ if (length(missing)) {
   install.packages(missing, lib = lib, repos = "https://cloud.r-project.org")
 }
 
-url <- "http://127.0.0.1:8000"
+# Use port 8000, or the next free one if another app has it.
+is_free <- function(p) tryCatch({
+  httpuv::stopServer(httpuv::startServer("127.0.0.1", p, list(call = function(req) NULL), quiet = TRUE))
+  TRUE
+}, error = function(e) FALSE)
+port <- Find(is_free, 8000:8010)
+if (is.null(port)) stop("Ports 8000 to 8010 are all in use. Close another app and try again.")
+
+url <- paste0("http://127.0.0.1:", port)
 api <- plumber::pr("backend/plumber.R", envir = new.env(parent = globalenv()))
 api <- plumber::pr_set_docs(api, TRUE)
-message("House Price Predictor: ", url, "  (press Ctrl+C or Stop to quit)")
+message("India House Price Predictor: ", url, "  (press Ctrl+C or Stop to quit)")
 if (.Platform$OS.type == "windows" || interactive()) later::later(function() browseURL(url), 1)
-plumber::pr_run(api, host = "127.0.0.1", port = 8000, quiet = TRUE)
+plumber::pr_run(api, host = "127.0.0.1", port = port, quiet = TRUE)

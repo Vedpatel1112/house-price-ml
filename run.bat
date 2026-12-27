@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title House Price Predictor (R)
+title India House Price Predictor
 
 call :find_r
 if defined RS goto start

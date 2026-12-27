@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-IN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>California house price predictor</title>
+<title>India house price predictor</title>
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,7 +11,7 @@
 <style>
 :root{
   --sea:#edf3f3; --paper:#fff; --ink:#10343d; --soft:#4a666d; --line:#c9d8d9;
-  --poppy:#d9480f; --bar:#2c737f; --bar-quiet:#9dbdc1;
+  --poppy:#d9480f; --land:#fbfdfd; --bar:#2c737f; --bar-quiet:#9dbdc1;
 }
 *{box-sizing:border-box}
 body{margin:0;background:var(--sea);color:var(--ink);font:400 1rem/1.5 Archivo,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
@@ -24,9 +24,9 @@ h2{font-size:1.25rem;font-weight:650;font-stretch:90%;margin:0 0 4px}
 .tool{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:32px;align-items:start}
 .map{position:relative;touch-action:manipulation}
 #map{display:block;width:100%;cursor:crosshair}
-.legend{position:absolute;right:4%;top:6%;font-size:.82rem;color:var(--soft)}
-.legend b{display:block;font-weight:600;color:var(--ink);margin-bottom:4px}
-.legend div{display:flex;align-items:center;gap:8px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:10px;font-size:.85rem;color:var(--soft)}
+.legend b{font-weight:600;color:var(--ink)}
+.legend div{display:flex;align-items:center;gap:7px;white-space:nowrap}
 .legend i{width:11px;height:11px;border-radius:50%}
 .panel{background:var(--paper);border-radius:14px;padding:24px}
 .price{font-size:3.3rem;font-weight:720;font-stretch:80%;line-height:1;letter-spacing:-.02em;margin:2px 0 8px}
@@ -58,20 +58,29 @@ footer{margin-top:44px;color:var(--soft);font-size:.88rem;max-width:75ch}
 @media(max-width:940px){.tool,.below{grid-template-columns:minmax(0,1fr)}.below{gap:40px}.map{max-width:560px}}
 @media(max-width:480px){.wrap{padding:20px 16px 40px}.panel{padding:20px 16px}.price{font-size:2.8rem}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.mapbar{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;margin-bottom:8px}
+.mapbar p{margin:0;font-weight:600}
+button{font:inherit;font-weight:600;color:var(--ink);background:var(--paper);border:1px solid #7b979c;border-radius:7px;min-height:44px;padding:8px 14px;cursor:pointer}
+button:hover{background:#dfeaea}
+[hidden]{display:none!important}
+#map{border-radius:10px}
+.hint{color:var(--soft);font-size:.9rem;margin:8px 0 0}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <h1>What would a house cost here in 1990?</h1>
-  <p>Click the map. Five machine learning models, trained on California census data, estimate the median house price for that spot.</p>
+  <h1>What would this home cost in India?</h1>
+  <p>Pick a city, then click a locality. Five machine learning models, trained on 23,000 Indian listings, estimate the price.</p>
 </header>
 
 <main>
 <section class="tool">
   <div class="map">
-    <canvas id="map" role="img" aria-label="Map of California made of 9,000 districts, coloured by house price. Prices are highest along the coast. Latitude and longitude can also be typed in the form."></canvas>
-    <div class="legend" id="legend"><b>Median price</b></div>
+    <div class="mapbar"><p id="place">India</p><button type="button" id="back" hidden>Show all India</button></div>
+    <canvas id="map" role="img" aria-label="Map of India with listing locations coloured by price per square foot. City, latitude and longitude can also be set in the form."></canvas>
+    <div class="legend" id="legend"><b>Price per sq ft</b></div>
+    <p class="hint" id="hint"></p>
   </div>
 
   <div class="panel">
@@ -79,20 +88,32 @@ footer{margin-top:44px;color:var(--soft);font-size:.88rem;max-width:75ch}
     <div class="price" id="price" aria-live="polite">…</div>
     <p id="detail"></p>
     <form id="form">
-      <label>Model<select id="model"></select></label>
+      <label>City<select id="city"></select></label>
       <div class="pair">
-        <label>Latitude<input type="number" id="latitude" min="32.5" max="42" step="0.01" value="37.77"></label>
-        <label>Longitude<input type="number" id="longitude" min="-124.5" max="-114" step="0.01" value="-122.42"></label>
+        <label>Latitude<input type="number" id="latitude" min="6.5" max="37.1" step="any"></label>
+        <label>Longitude<input type="number" id="longitude" min="68" max="97.5" step="any"></label>
       </div>
-      <div id="sliders"></div>
+      <label><span class="row"><span>Area</span><output id="area_out"></output></span><input type="range" id="square_feet" min="200" max="6000" step="50" value="1000"></label>
+      <div class="pair">
+        <label>BHK<select id="bhk"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></label>
+        <label>RERA approved<select id="rera"><option>No</option><option>Yes</option></select></label>
+      </div>
+      <div class="pair">
+        <label>Status<select id="status"><option>Ready to move</option><option>Under construction</option></select></label>
+        <label>Sale<select id="sale"><option>Resale</option><option>New</option></select></label>
+      </div>
+      <div class="pair">
+        <label>Listed by<select id="listed_by"><option>Owner</option><option>Dealer</option><option>Builder</option></select></label>
+        <label>Model<select id="model"></select></label>
+      </div>
     </form>
   </div>
 </section>
 
 <section class="below">
   <div>
-    <h2>All five models on this house</h2>
-    <p class="note">Typical error is how far each model was off, on average, on 4,128 districts it never saw in training. R² is the share of price differences it explains.</p>
+    <h2>All five models on this home</h2>
+    <p class="note" id="tablenote"></p>
     <div class="scroll"><table>
       <thead><tr><th>Model</th><th>Estimate</th><th class="num"><span hidden>Price</span></th><th class="num">Typical error</th><th class="num">R²</th></tr></thead>
       <tbody id="rows"></tbody>
@@ -105,29 +126,20 @@ footer{margin-top:44px;color:var(--soft);font-size:.88rem;max-width:75ch}
   </div>
 </section>
 </main>
-<footer>The data is from the 1990 US census, so these are not today's prices. The census recorded every price above $500,000 as $500,001, so no estimate goes higher than that. Each point is a district average, not a single house.</footer>
+<footer>These are asking prices from a dataset published in 2020, so today's prices are likely to be different. It has no listings under Delhi, Hyderabad or Ahmedabad. Use the estimate to learn how the models work, not to buy or sell a home.</footer>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
-const usd = n => '$' + Math.round(n).toLocaleString('en-US');
-const STEPS = [[100000,'#7fb3b8','Under $100k'],[175000,'#4f939c','$100k to $175k'],[250000,'#2c737f','$175k to $250k'],[350000,'#155461','$250k to $350k'],[Infinity,'#073640','Over $350k']];
-const FIELDS = [
-  ['median_income','Household income (1990)',0.5,15,0.1,v => usd(v*10000)],
-  ['housing_median_age','House age',1,52,1,v => v + ' years'],
-  ['rooms_per_household','Rooms',1,15,0.1,v => v],
-  ['bedrooms_per_household','Bedrooms',0.3,6,0.1,v => v],
-  ['people_per_household','People in the home',1,10,0.1,v => v],
-];
-const NAMES = {latitude:'Latitude',longitude:'Longitude',median_income:'Income',people_per_household:'People per home',ocean_proximity:'Ocean proximity',rooms_per_household:'Rooms',housing_median_age:'House age',bedrooms_per_household:'Bedrooms'};
-let meta, points = [], base, areaText = '', seq = 0, timer;
+const num = (n, d = 0) => n.toLocaleString('en-IN', {maximumFractionDigits: d, minimumFractionDigits: d});
+const inr = n => n >= 1e7 ? `₹${num(n/1e7, 2)} crore` : `₹${num(n/1e5, 1)} lakh`;
+const STEPS = [[3000,'#7fb3b8','Under ₹3,000'],[5000,'#4f939c','₹3,000 to ₹5,000'],[8000,'#2c737f','₹5,000 to ₹8,000'],[15000,'#155461','₹8,000 to ₹15,000'],[Infinity,'#073640','Over ₹15,000']];
+const TEXT = ['listed_by','status','sale','rera'];
+const NAMES = {latitude:'Latitude',longitude:'Longitude',square_feet:'Area',location:'Location',area:'Area',bhk:'BHK',listed_by:'Listed by',status:'Status',sale:'New or resale',rera:'RERA'};
+let meta, map, areaText = '', seq = 0, timer, base;
 
-$('sliders').style.cssText = 'display:grid;gap:9px';
-for (const [id,label,min,max,step] of FIELDS)
-  $('sliders').insertAdjacentHTML('beforeend', `<label><span class="row"><span>${label}</span><output id="${id}_out"></output></span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}"></label>`);
 for (const [,c,t] of STEPS) $('legend').insertAdjacentHTML('beforeend', `<div><i style="background:${c}"></i>${t}</div>`);
-
-const labels = () => FIELDS.forEach(([id,,,,,f]) => $(id+'_out').textContent = f(+$(id).value));
+const labels = () => $('area_out').textContent = num(+$('square_feet').value) + ' sq ft';
 
 async function api(path, body) {
   let res;
@@ -142,20 +154,44 @@ async function api(path, body) {
 }
 function fail(e) { $('price').textContent = 'No estimate'; $('detail').textContent = e.message; $('detail').className = 'error'; }
 
-/* Map: every dot is a real district, so the data itself draws the state. */
-const B = {w:-124.6,e:-114.0,s:32.4,n:42.1}, K = Math.cos(37.2*Math.PI/180);
+/* Map: all of India, or a 90 km window around one city. */
+const INDIA = {w:67.6,e:97.9,s:6.3,n:37.4}, RATIO = (INDIA.n-INDIA.s)/((INDIA.e-INDIA.w)*Math.cos(22*Math.PI/180));
+let view = INDIA;
 const canvas = $('map'), ctx = canvas.getContext('2d');
-const xy = (lon,lat) => [(lon-B.w)/(B.e-B.w)*canvas.clientWidth, (B.n-lat)/(B.n-B.s)*canvas.clientHeight];
-function drawBase() {
-  const w = canvas.clientWidth, h = w*(B.n-B.s)/((B.e-B.w)*K), d = devicePixelRatio || 1;
+const xy = (lon,lat) => [(lon-view.w)/(view.e-view.w)*canvas.clientWidth, (view.n-lat)/(view.n-view.s)*canvas.clientHeight];
+function cityView(c) {
+  const h = 0.42*RATIO, w = 0.42/Math.cos(c.latitude*Math.PI/180);
+  return {w:c.longitude-w, e:c.longitude+w, s:c.latitude-h, n:c.latitude+h, city:c};
+}
+function draw() {
+  if (!map) return;
+  const w = canvas.clientWidth, h = w*RATIO, d = devicePixelRatio || 1;
   canvas.style.height = h + 'px';
   canvas.width = w*d; canvas.height = h*d; ctx.setTransform(d,0,0,d,0,0);
-  const r = Math.max(1.5, w/330);
-  for (const [lon,lat,p] of points) {
-    const [x,y] = xy(lon,lat);
-    ctx.fillStyle = STEPS.find(s => p < s[0])[1];
-    ctx.beginPath(); ctx.arc(x,y,r,0,7); ctx.fill();
+  ctx.fillStyle = '#fbfdfd'; ctx.strokeStyle = '#9dbdc1'; ctx.lineWidth = 1;
+  for (const ring of map.outline) {
+    ctx.beginPath(); ring.forEach(p => ctx.lineTo(...xy(...p))); ctx.closePath(); ctx.fill();
+    if (!view.city) ctx.stroke();
   }
+  const r = view.city ? 5 : Math.max(1.6, w/300);
+  for (const [lon,lat,rate] of map.places) {
+    const [x,y] = xy(lon,lat);
+    if (x < -9 || y < -9 || x > w+9 || y > h+9) continue;
+    ctx.beginPath(); ctx.arc(x,y,r,0,7);
+    ctx.fillStyle = STEPS.find(s => rate < s[0])[1]; ctx.fill();
+    if (view.city) { ctx.lineWidth = 1; ctx.strokeStyle = '#fbfdfd'; ctx.stroke(); }
+  }
+  if (!view.city) {
+    ctx.font = '600 13px Archivo, "Segoe UI", sans-serif'; ctx.lineJoin = 'round';
+    for (const [name,dx,align] of [['Mumbai',-9,'right'],['Bengaluru',-9,'right'],['Noida',9,'left'],['Kolkata',9,'left'],['Chennai',9,'left'],['Jaipur',-9,'right'],['Guwahati',9,'left'],['Nagpur',9,'left']]) {
+      const c = map.cities.find(c => c.name === name), [x,y] = xy(c.longitude,c.latitude);
+      ctx.textAlign = align; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(251,253,253,.9)';
+      ctx.strokeText(name,x+dx,y+4); ctx.fillStyle = '#10343d'; ctx.fillText(name,x+dx,y+4);
+    }
+  }
+  $('place').textContent = view.city ? `Around ${view.city.name}` : 'India';
+  $('back').hidden = !view.city;
+  $('hint').textContent = view.city ? 'Click a locality to move the pin.' : 'Click near a city to zoom in.';
   base = ctx.getImageData(0,0,canvas.width,canvas.height);
   drawPin();
 }
@@ -166,23 +202,27 @@ function drawPin() {
   ctx.beginPath(); ctx.arc(x,y,9,0,7); ctx.fillStyle = '#d9480f'; ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = '#fff'; ctx.stroke();
 }
+const nearest = (lon,lat) => map.cities.reduce((a,c) => {
+  const k = Math.hypot(c.latitude-lat, (c.longitude-lon)*Math.cos(lat*Math.PI/180));
+  return k < a.k ? {k,c} : a; }, {k:Infinity}).c;
 
 async function update() {
   const mine = ++seq;
   labels(); drawPin();
-  const house = {};
-  for (const id of ['latitude','longitude',...FIELDS.map(f => f[0])]) house[id] = $(id).value === '' ? null : +$(id).value;
+  const home = {square_feet:+$('square_feet').value, bhk:+$('bhk').value};
+  for (const id of ['latitude','longitude']) home[id] = $(id).value === '' ? null : +$(id).value;
+  for (const id of TEXT) home[id] = $(id).value;
   try {
-    const r = await api('/api/compare', house);
+    const r = await api('/api/compare', home);
     if (mine !== seq) return;
-    const pick = r.predictions.find(p => p.model === $('model').value);
-    $('price').textContent = usd(pick.price);
+    const pick = r.predictions.find(p => p.model === $('model').value), top = Math.max(...r.predictions.map(p => p.price));
+    $('price').textContent = inr(pick.price);
     $('detail').className = '';
-    $('detail').textContent = `Usually within about ${usd(Math.round(pick.typical_error/1000)*1000)}. ` + (r.nearest_district_km > 25
-      ? `The closest census district is ${Math.round(r.nearest_district_km)} km away, so treat this as a rough guess.` : areaText);
+    $('detail').textContent = `That is ₹${num(pick.price/home.square_feet)} per sq ft. Half the time this model is within ${Math.round(pick.typical_error_pct)}% of the listed price. ` + (r.nearest_listing_km > 15
+      ? `The closest listing is ${num(r.nearest_listing_km)} km away, so treat this as a rough guess.` : areaText);
     $('rows').innerHTML = r.predictions.map(p => {
       const m = meta.models.find(m => m.id === p.model);
-      return `<tr class="${p.model === pick.model ? 'on' : ''}"><td>${p.model_name}</td><td class="track"><i style="width:${p.price/meta.target_max*100}%"></i></td><td class="num">${usd(p.price)}</td><td class="num">${usd(m.test_mae)}</td><td class="num">${m.test_r2.toFixed(2)}</td></tr>`;
+      return `<tr class="${p.model === pick.model ? 'on' : ''}"><td>${p.model_name}</td><td class="track"><i style="width:${p.price/top*100}%"></i></td><td class="num">${inr(p.price)}</td><td class="num">${m.test_error_pct.toFixed(1)}%</td><td class="num">${m.test_r2.toFixed(2)}</td></tr>`;
     }).join('');
   } catch (e) { if (mine === seq) fail(e); }
 }
@@ -192,37 +232,49 @@ async function moveTo() {
   try {
     const a = await api(`/api/area?latitude=${$('latitude').value}&longitude=${$('longitude').value}`);
     if (mine !== seq) return;
-    for (const [id,v] of Object.entries(a.typical)) $(id).value = v;
-    areaText = `Districts around here had a median price of ${usd(a.actual_median_price)}.`;
+    $('city').value = a.nearest_city;
+    areaText = `Listings nearby: about ₹${num(a.median_price_per_sqft)} per sq ft.`;
     update();
   } catch (e) { if (mine === seq) fail(e); }
 }
+function goToCity(c) {
+  $('latitude').value = c.latitude; $('longitude').value = c.longitude; $('city').value = c.name;
+  view = cityView(c); draw(); moveTo();
+}
 
 canvas.addEventListener('click', e => {
-  const b = canvas.getBoundingClientRect(), clamp = (v,a,z) => Math.min(z, Math.max(a, v));
-  $('longitude').value = clamp(B.w+(e.clientX-b.left)/b.width*(B.e-B.w), -124.5, -114).toFixed(2);
-  $('latitude').value = clamp(B.n-(e.clientY-b.top)/b.height*(B.n-B.s), 32.5, 42).toFixed(2);
+  if (!map) return;
+  const b = canvas.getBoundingClientRect();
+  const lon = view.w+(e.clientX-b.left)/b.width*(view.e-view.w), lat = view.n-(e.clientY-b.top)/b.height*(view.n-view.s);
+  if (!view.city) return goToCity(nearest(lon,lat));
+  $('longitude').value = lon.toFixed(4); $('latitude').value = lat.toFixed(4);
   moveTo();
 });
-const soon = fn => () => { clearTimeout(timer); timer = setTimeout(fn, 120); };
-FIELDS.forEach(([id]) => $(id).addEventListener('input', () => { labels(); soon(update)(); }));
-$('latitude').addEventListener('change', moveTo);
-$('longitude').addEventListener('change', moveTo);
-$('model').addEventListener('change', update);
+$('back').addEventListener('click', () => { view = INDIA; draw(); });
+$('city').addEventListener('change', () => goToCity(map.cities.find(c => c.name === $('city').value)));
+$('square_feet').addEventListener('input', () => { labels(); clearTimeout(timer); timer = setTimeout(update, 120); });
+for (const id of ['bhk','model',...TEXT]) $(id).addEventListener('change', update);
+for (const id of ['latitude','longitude']) $(id).addEventListener('change', () => {
+  if ($('latitude').checkValidity() && $('longitude').checkValidity() && view.city) view = cityView({name:nearest(+$('longitude').value,+$('latitude').value).name, latitude:+$('latitude').value, longitude:+$('longitude').value});
+  draw(); moveTo();
+});
 $('form').addEventListener('submit', e => e.preventDefault());
 let lastW = 0;
-new ResizeObserver(() => { if (canvas.clientWidth !== lastW) { lastW = canvas.clientWidth; drawBase(); } }).observe(canvas);
+new ResizeObserver(() => { if (canvas.clientWidth !== lastW) { lastW = canvas.clientWidth; draw(); } }).observe(canvas);
 
 (async () => {
   try {
-    meta = await api('/api/models');
-    $('model').innerHTML = meta.models.map(m => `<option value="${m.id}">${m.name}${m.id === meta.best_model ? ' (most accurate)' : ''}</option>`).join('');
+    [meta, map] = await Promise.all([api('/api/models'), api('/api/map')]);
+    $('model').innerHTML = meta.models.map(m => `<option value="${m.id}">${m.name}${m.id === meta.best_model ? ' (best)' : ''}</option>`).join('');
     $('model').value = meta.best_model;
+    $('city').innerHTML = map.cities.map(c => c.name).sort().map(n => `<option>${n}</option>`).join('');
+    $('tablenote').textContent = `Typical error is the middle one: half the estimates were closer than this, on ${num(meta.test_rows)} listings the models never saw. R² is the share of price differences explained, on a log scale.`;
     const top = meta.feature_importance[0].r2_drop;
     $('impnote').textContent = `How much the R² of ${meta.models.find(m => m.id === meta.best_model).name} falls when one input is shuffled.`;
-    $('imp').innerHTML = meta.feature_importance.map(f => `<span>${NAMES[f.feature]}</span><i style="width:${f.r2_drop/top*100}%"></i><span>${f.r2_drop.toFixed(2)}</span>`).join('');
-    api('/api/districts').then(d => { points = d.points; drawBase(); });
-    moveTo();
+    $('imp').innerHTML = meta.feature_importance.map(f => `<span>${NAMES[f.feature]}</span><i style="width:${Math.max(0,f.r2_drop)/top*100}%"></i><span>${f.r2_drop.toFixed(f.r2_drop < .01 ? 3 : 2)}</span>`).join('');
+    const c = map.cities.find(c => c.name === 'Mumbai');
+    $('latitude').value = c.latitude; $('longitude').value = c.longitude;
+    draw(); moveTo();
   } catch (e) { fail(e); }
 })();
 </script>

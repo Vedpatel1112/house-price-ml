@@ -1,20 +1,25 @@
 # Shared by training and the API, so both build features the same way.
 
-NUMERIC <- c("latitude", "longitude", "median_income", "housing_median_age",
-             "rooms_per_household", "bedrooms_per_household", "people_per_household")
-FEATURES <- c(NUMERIC, "ocean_proximity")
-TARGET <- "median_house_value"
-OCEAN <- c("<1H OCEAN", "INLAND", "ISLAND", "NEAR BAY", "NEAR OCEAN")
+# plumber runs from inside backend/, one level below the project folder.
+CITIES <- read.csv(if (dir.exists("data")) "data/main_cities.csv" else "../data/main_cities.csv")
+CHOICES <- list(
+  listed_by = c("Owner", "Dealer", "Builder"),
+  status = c("Ready to move", "Under construction"),
+  sale = c("Resale", "New"),
+  rera = c("No", "Yes")
+)
+FEATURES <- c("latitude", "longitude", "city", "square_feet", "log_area", "bhk", names(CHOICES))
 
-# Read the CSV and turn district totals into per-household averages.
-load_districts <- function(path = "data/housing.csv") {
-  df <- read.csv(path)
-  df$rooms_per_household <- df$total_rooms / df$households
-  df$bedrooms_per_household <- df$total_bedrooms / df$households
-  df$people_per_household <- df$population / df$households
-  df$ocean_proximity <- factor(df$ocean_proximity, levels = OCEAN)
-  df[, c(FEATURES, TARGET)]
+# Turn raw columns into model inputs.
+add_features <- function(df) {
+  df$log_area <- log(df$square_feet)
+  df$city <- factor(df$city, levels = CITIES$name)
+  for (f in names(CHOICES)) df[[f]] <- factor(df[[f]], levels = CHOICES[[f]])
+  df
 }
+
+km_between <- function(lat, lon, lats, lons)
+  sqrt(((lats - lat) * 111)^2 + ((lons - lon) * 111 * cos(lat * pi / 180))^2)
 
 # glmnet needs a numeric matrix, so text categories become 0/1 columns.
 to_matrix <- function(df) model.matrix(reformulate(FEATURES), df)[, -1]

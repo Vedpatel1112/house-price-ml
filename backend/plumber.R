@@ -1,4 +1,4 @@
-# House price API. Start it from the project folder with:  Rscript run.R
+# India house price API. Start it from the project folder with:  Rscript run.R
 
 # plumber runs this file from inside backend/, so paths start one level up.
 ROOT <- if (dir.exists("models")) "." else ".."
@@ -11,18 +11,23 @@ INFO <- setNames(META$models, sapply(META$models, `[[`, "id"))
 FITTED <- lapply(setNames(names(INFO), names(INFO)),
                  function(id) readRDS(file.path(ROOT, "models", paste0(id, ".rds"))))
 
-DISTRICTS <- load_districts(file.path(ROOT, "data/housing.csv"))
 HOME_PAGE <- paste(readLines(file.path(ROOT, "frontend/index.html"), encoding = "UTF-8", warn = FALSE), collapse = "\n")
-set.seed(1)
-MAP_POINTS <- unname(as.matrix(
-  DISTRICTS[sample(nrow(DISTRICTS), 9000), c("longitude", "latitude", TARGET)]
-))
 
-LIMITS <- list(
-  latitude = c(32.5, 42), longitude = c(-124.5, -114), median_income = c(0.1, 15),
-  housing_median_age = c(1, 52), rooms_per_household = c(1, 15),
-  bedrooms_per_household = c(0.3, 6), people_per_household = c(1, 10)
+HOUSES <- read.csv(file.path(ROOT, "data/houses.csv"))
+HOUSES$rate <- HOUSES$price_lakh * 1e5 / HOUSES$square_feet
+
+# One map dot per location: longitude, latitude, median price per sq ft.
+PLACES <- aggregate(rate ~ longitude + latitude, HOUSES, median)
+MAP <- list(
+  outline = jsonlite::fromJSON(file.path(ROOT, "data/india_outline.json"), simplifyVector = FALSE),
+  cities = CITIES,
+  columns = c("longitude", "latitude", "price_per_sqft"),
+  places = unname(as.matrix(transform(PLACES, longitude = round(longitude, 4),
+                                      latitude = round(latitude, 4), rate = round(rate))))
 )
+
+LIMITS <- list(latitude = c(6.5, 37.1), longitude = c(68, 97.5),
+               square_feet = c(200, 10000), bhk = c(1, 6))
 
 # Hand request bodies over as plain text, so broken JSON gets our own 422 answer.
 plumber::register_parser("plain_body", function(...) function(value, ...) rawToChar(value),
@@ -47,56 +52,56 @@ invalid <- function(res, problems) {
   list(detail = unname(problems))
 }
 
-# Returns list(house, model) or list(problems).
+# Returns list(house, model, context) or list(problems).
 read_house <- function(req, allow_model) {
   body <- tryCatch(jsonlite::fromJSON(req$body, simplifyVector = FALSE),
                    error = function(e) NULL)
   if (!is.list(body) || is.null(names(body)))
     return(list(problems = list(problem("json", "Body should be a JSON object"))))
 
-  problems <- Filter(Negate(is.null), lapply(NUMERIC, function(f) check_number(f, body[[f]])))
-  known <- c(FEATURES, if (allow_model) "model")
+  problems <- Filter(Negate(is.null), lapply(names(LIMITS), function(f) check_number(f, body[[f]])))
+  known <- c(names(LIMITS), names(CHOICES), if (allow_model) "model")
   for (f in setdiff(names(body), known))
     problems <- c(problems, list(problem(f, "Unknown field")))
 
-  one_of <- function(field, options) {
-    v <- body[[field]]
-    if (!is.null(v) && !(is.character(v) && length(v) == 1 && v %in% options))
-      problems <<- c(problems, list(problem(field, paste("Input should be one of:", paste(options, collapse = ", ")))))
+  options <- c(CHOICES, if (allow_model) list(model = names(INFO)))
+  for (f in names(options)) {
+    v <- body[[f]]
+    if (!is.null(v) && !(is.character(v) && length(v) == 1 && v %in% options[[f]]))
+      problems <- c(problems, list(problem(f, paste("Input should be one of:", paste(options[[f]], collapse = ", ")))))
   }
-  one_of("ocean_proximity", OCEAN)
-  if (allow_model) one_of("model", names(INFO))
   if (length(problems)) return(list(problems = problems))
 
-  km <- km_to_districts(body$latitude, body$longitude)
-  ocean <- body$ocean_proximity
-  if (is.null(ocean)) ocean <- as.character(DISTRICTS$ocean_proximity[which.min(km)])
-  house <- as.data.frame(body[NUMERIC])
-  house$ocean_proximity <- factor(ocean, levels = OCEAN)
-  list(house = house,
+  # Anything left out gets the most common answer in the data.
+  for (f in names(CHOICES)) if (is.null(body[[f]])) body[[f]] <- CHOICES[[f]][1]
+  city <- nearest_city(body$latitude, body$longitude)
+  house <- as.data.frame(body[c(names(LIMITS), names(CHOICES))])
+  house$city <- city
+  km <- min(km_between(body$latitude, body$longitude, HOUSES$latitude, HOUSES$longitude))
+  list(house = add_features(house),
        model = if (is.null(body$model)) META$best_model else body$model,
-       context = list(ocean_proximity = ocean, nearest_district_km = round(min(km), 1)))
+       context = list(nearest_city = city, nearest_listing_km = round(km, 1)))
 }
 
 # ---- Predictions -----------------------------------------------------------
 
-km_to_districts <- function(lat, lon) {
-  dy <- (DISTRICTS$latitude - lat) * 111
-  dx <- (DISTRICTS$longitude - lon) * 111 * cos(lat * pi / 180)
-  sqrt(dx^2 + dy^2)
-}
+nearest_city <- function(lat, lon)
+  CITIES$name[which.min(km_between(lat, lon, CITIES$latitude, CITIES$longitude))]
 
 predict_one <- function(id, house) {
-  raw <- MODELS[[id]]$predict(FITTED[[id]], house)
-  # Linear models can go below zero or far past any price in the data.
-  price <- min(max(raw, META$target_min), META$target_max)
-  list(model = id, model_name = INFO[[id]]$name, price = round(price),
-       typical_error = INFO[[id]]$test_mae, limited_to_data_range = price != raw)
+  raw <- exp(MODELS[[id]]$predict(FITTED[[id]], house))
+  # Keep every answer inside the prices seen in the data.
+  lakh <- min(max(raw, META$price_min_lakh), META$price_max_lakh)
+  list(model = id, model_name = INFO[[id]]$name,
+       price = round(lakh * 100) * 1000,  # rupees, to the nearest thousand
+       price_lakh = round(lakh, 2),
+       typical_error_pct = INFO[[id]]$test_error_pct,
+       limited_to_data_range = lakh != raw)
 }
 
 # ---- Routes ----------------------------------------------------------------
 
-#* @apiTitle House Price Predictor
+#* @apiTitle India House Price Predictor
 #* @apiVersion 1.0.0
 
 #* Check that the API is up
@@ -132,7 +137,7 @@ function(req, res) {
   c(list(predictions = lapply(names(INFO), predict_one, house = input$house)), input$context)
 }
 
-#* Median values of the 15 nearest districts, used to pre-fill the form
+#* What the 25 nearest listings look like
 #* @get /api/area
 #* @serializer unboxedJSON
 function(res, latitude = "", longitude = "") {
@@ -143,18 +148,18 @@ function(res, latitude = "", longitude = "") {
                                            check_number("longitude", lon, "query")))
   if (length(problems)) return(invalid(res, problems))
 
-  km <- km_to_districts(lat, lon)
-  near <- DISTRICTS[order(km)[1:15], ]
-  fields <- setdiff(NUMERIC, c("latitude", "longitude"))
-  list(typical = lapply(near[fields], function(v) round(median(v, na.rm = TRUE), 2)),
-       actual_median_price = round(median(near[[TARGET]])),
-       nearest_district_km = round(min(km), 1))
+  km <- km_between(lat, lon, HOUSES$latitude, HOUSES$longitude)
+  near <- HOUSES[order(km)[1:25], ]
+  list(nearest_city = nearest_city(lat, lon),
+       median_price_per_sqft = round(median(near$rate)),
+       median_square_feet = median(near$square_feet),
+       nearest_listing_km = round(min(km), 1))
 }
 
-#* Points for the map
-#* @get /api/districts
+#* India outline, cities and listing locations for the map
+#* @get /api/map
 #* @serializer unboxedJSON
-function() list(columns = c("longitude", "latitude", "price"), points = MAP_POINTS)
+function() MAP
 
 #* @get /
 #* @serializer html

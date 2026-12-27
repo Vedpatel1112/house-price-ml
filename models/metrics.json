@@ -1,85 +1,87 @@
 {
   "best_model": "gradient_boosting",
   "r_version": "4.3.3",
-  "train_rows": 16512,
-  "test_rows": 4128,
-  "baseline_mae": 91006,
-  "target_min": 14999,
-  "target_max": 500001,
+  "train_rows": 18402,
+  "test_rows": 4601,
+  "baseline_mae_lakh": 62.1,
+  "baseline_error_pct": 48.8,
+  "price_min_lakh": 5,
+  "price_max_lakh": 4500,
   "models": [
     {
       "id": "linear_regression",
       "name": "Linear Regression",
-      "cv_r2": 0.552,
-      "test_r2": 0.6209,
-      "test_mae": 53447,
-      "test_rmse": 73000
+      "cv_r2": 0.7933,
+      "test_r2": 0.7877,
+      "test_mae_lakh": 31.6,
+      "test_error_pct": 21.9,
+      "within_25_pct": 55
     },
     {
       "id": "ridge",
       "name": "Ridge Regression",
-      "cv_r2": 0.5522,
-      "test_r2": 0.6208,
-      "test_mae": 53427,
-      "test_rmse": 73005
+      "cv_r2": 0.7883,
+      "test_r2": 0.7834,
+      "test_mae_lakh": 32.8,
+      "test_error_pct": 22.3,
+      "within_25_pct": 55
     },
     {
       "id": "decision_tree",
       "name": "Decision Tree",
-      "cv_r2": 0.7341,
-      "test_r2": 0.7555,
-      "test_mae": 39575,
-      "test_rmse": 58622
+      "cv_r2": 0.8323,
+      "test_r2": 0.8295,
+      "test_mae_lakh": 26.8,
+      "test_error_pct": 18.6,
+      "within_25_pct": 63
     },
     {
       "id": "random_forest",
       "name": "Random Forest",
-      "cv_r2": 0.8217,
-      "test_r2": 0.8244,
-      "test_mae": 31590,
-      "test_rmse": 49689
+      "cv_r2": 0.8722,
+      "test_r2": 0.876,
+      "test_mae_lakh": 21.9,
+      "test_error_pct": 14.3,
+      "within_25_pct": 71
     },
     {
       "id": "gradient_boosting",
       "name": "Gradient Boosting",
-      "cv_r2": 0.8437,
-      "test_r2": 0.8444,
-      "test_mae": 30399,
-      "test_rmse": 46776
+      "cv_r2": 0.8837,
+      "test_r2": 0.8867,
+      "test_mae_lakh": 21,
+      "test_error_pct": 14.6,
+      "within_25_pct": 72
     }
   ],
   "feature_importance": [
     {
-      "feature": "latitude",
-      "r2_drop": 1.0733
+      "feature": "location",
+      "r2_drop": 0.8904
     },
     {
-      "feature": "longitude",
-      "r2_drop": 1.0011
+      "feature": "area",
+      "r2_drop": 0.5387
     },
     {
-      "feature": "median_income",
-      "r2_drop": 0.288
+      "feature": "bhk",
+      "r2_drop": 0.1186
     },
     {
-      "feature": "people_per_household",
-      "r2_drop": 0.1205
+      "feature": "listed_by",
+      "r2_drop": 0.0158
     },
     {
-      "feature": "rooms_per_household",
-      "r2_drop": 0.105
+      "feature": "rera",
+      "r2_drop": 0.0035
     },
     {
-      "feature": "ocean_proximity",
-      "r2_drop": 0.0899
+      "feature": "status",
+      "r2_drop": 0.0026
     },
     {
-      "feature": "housing_median_age",
-      "r2_drop": 0.0312
-    },
-    {
-      "feature": "bedrooms_per_household",
-      "r2_drop": 0.0118
+      "feature": "sale",
+      "r2_drop": 0.0017
     }
   ]
 }
